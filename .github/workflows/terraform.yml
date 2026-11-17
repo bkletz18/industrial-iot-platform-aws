@@ -1,0 +1,110 @@
+name: Terraform
+
+on:
+  pull_request:
+    paths: ["terraform/**", "lambdas/**", "dashboards/**", ".github/workflows/**"]
+  push:
+    branches: [main]
+    paths: ["terraform/**", "lambdas/**", "dashboards/**", ".github/workflows/**"]
+
+permissions:
+  id-token: write       # lets the job request an OIDC token from GitHub
+  contents: read
+  pull-requests: write  # lets the job comment the plan on the PR
+
+defaults:
+  run:
+    working-directory: terraform
+
+jobs:
+  checks:
+    name: Format, validate, lint, scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.0
+
+      - name: Format check
+        run: terraform fmt -check -recursive
+
+      - name: Validate
+        run: |
+          terraform init -backend=false
+          terraform validate
+
+      - uses: terraform-linters/setup-tflint@v4
+
+      - name: tflint
+        run: |
+          tflint --init
+          tflint --recursive
+
+      - name: Checkov security scan
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: terraform
+          framework: terraform
+          soft_fail: false  # any new finding fails the build until fixed or skipped with a reason
+
+  plan:
+    name: Plan
+    needs: checks
+    runs-on: ubuntu-latest
+    env:
+      TF_VAR_alert_email: ${{ vars.TF_ALERT_EMAIL }}
+      TF_VAR_my_ip_cidr: ${{ vars.TF_MY_IP_CIDR }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build Lambda package
+        working-directory: lambdas/influx_writer
+        run: bash build.sh
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.0
+
+      - name: Init
+        run: terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+
+      - name: Plan
+        id: plan
+        run: terraform plan -var-file=dev.tfvars -no-color -input=false -lock-timeout=60s
+        continue-on-error: true
+
+      - name: Comment plan on PR
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        env:
+          PLAN: ${{ steps.plan.outputs.stdout }}
+        with:
+          script: |
+            const body = `#### Terraform plan: \`${{ steps.plan.outcome }}\`
+            <details><summary>Show plan</summary>
+
+            \`\`\`
+            ${process.env.PLAN.slice(0, 60000)}
+            \`\`\`
+            </details>`;
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body,
+            });
+
+      - name: Fail if plan failed
+        if: steps.plan.outcome == 'failure'
+        run: exit 1
