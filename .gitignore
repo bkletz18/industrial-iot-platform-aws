@@ -1,0 +1,14 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+edge/certs/
+*.pem
+*.key
+lambdas/*/build/
+lambdas/*.zip
+*.auto.tfvars
+backend.hcl
+.venv/
+.env
+buffer.db
