@@ -1,7 +1,10 @@
-variable "github_repo" {
-  description = "GitHub repo allowed to assume the CI role, as owner/name"
+# GitHub's immutable OIDC subject includes the owner and repo IDs, so a repo
+# deleted and recreated under the same name (by anyone) cannot assume the role.
+# Look it up with: gh api repos/<owner>/<repo>/actions/oidc/customization/sub
+variable "github_oidc_subject" {
+  description = "Repo part of the GitHub OIDC sub claim: repo:<owner>@<owner_id>/<repo>@<repo_id>"
   type        = string
-  default     = "bkletz18/industrial-iot-platform-aws"
+  default     = "repo:bkletz18@112676159/industrial-iot-platform-aws@1460824561"
 }
 
 # Tells AWS to trust tokens issued by GitHub Actions
@@ -29,7 +32,7 @@ data "aws_iam_policy_document" "github_assume" {
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repo}:*"]
+      values   = ["${var.github_oidc_subject}:*"]
     }
   }
 }
