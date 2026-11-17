@@ -111,6 +111,8 @@ I fixed it in two parts:
 
 What I took from it: every pipeline stage needs a place where its failures show up.
 
+**CI couldn't assume its AWS role after I moved repositories.** The plan job failed with `Not authorized to perform sts:AssumeRoleWithWebIdentity`, even though I had updated the trust policy to the new repo name. CloudTrail's failed `AssumeRoleWithWebIdentity` events showed the subject GitHub actually sent: `repo:bkletz18@112676159/industrial-iot-platform-aws@1460824561:pull_request`. The repo uses GitHub's immutable subject format, which includes the owner and repo IDs, so a name-based pattern can never match. I changed the trust policy to the immutable subject. That's also safer, because a repo recreated under the same name can't reuse the IDs. What I took from it: when an OIDC trust fails, read the claim AWS received in CloudTrail instead of guessing.
+
 ## Security
 
 - **Encryption:**
@@ -151,7 +153,8 @@ Current result: **0 failed, 315 passed, 53 skipped.**
 1. **Bootstrap the state bucket and CI role.** This runs once and uses local state.
    ```bash
    cd terraform/bootstrap
-   terraform init && terraform apply   # set -var github_repo=<owner>/<repo> if you forked
+   gh api repos/<owner>/<repo>/actions/oidc/customization/sub   # if you forked: note sub_claim_prefix
+   terraform init && terraform apply -var 'github_oidc_subject=<sub_claim_prefix>'
    terraform output                    # tfstate_bucket_name, github_plan_role_arn
    ```
 2. **Set GitHub repository variables** (Settings → Secrets and variables → Actions → Variables):
