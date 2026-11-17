@@ -1,0 +1,5 @@
+.venv/
+certs/
+.env
+buffer.db
+__pycache__/

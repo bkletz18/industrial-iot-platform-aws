@@ -1,0 +1,83 @@
+# Each plant: a simulator on a private plant network, and a gateway
+# connected to both the plant network and the "wan" (internet) network.
+x-gateway: &gateway
+  build: .
+  image: iot-edge:latest
+  command: python gateway/gateway.py
+  env_file: .env
+  restart: unless-stopped
+
+x-simulator: &simulator
+  build: .
+  image: iot-edge:latest
+  command: python simulator/server.py
+  restart: unless-stopped
+
+services:
+  sim-a:
+    <<: *simulator
+    environment: { SITE: plant-a }
+    networks: [plant-a]
+  gw-a:
+    <<: *gateway
+    container_name: gw-plant-a
+    environment:
+      SITE: plant-a
+      THING_NAME: iot-platform-dev-plant-a-gw
+      OPCUA_URL: opc.tcp://sim-a:4840/plant/
+      BUFFER_DB: /app/buffer/buffer.db
+      POLL_SECONDS: ${POLL_SECONDS:-2}
+    volumes:
+      - ./certs:/app/certs:ro
+      - buffer-a:/app/buffer
+    networks: [plant-a, wan]
+    depends_on: [sim-a]
+
+  sim-b:
+    <<: *simulator
+    environment: { SITE: plant-b }
+    networks: [plant-b]
+  gw-b:
+    <<: *gateway
+    container_name: gw-plant-b
+    environment:
+      SITE: plant-b
+      THING_NAME: iot-platform-dev-plant-b-gw
+      OPCUA_URL: opc.tcp://sim-b:4840/plant/
+      BUFFER_DB: /app/buffer/buffer.db
+      POLL_SECONDS: ${POLL_SECONDS:-2}
+    volumes:
+      - ./certs:/app/certs:ro
+      - buffer-b:/app/buffer
+    networks: [plant-b, wan]
+    depends_on: [sim-b]
+
+  sim-c:
+    <<: *simulator
+    environment: { SITE: plant-c }
+    networks: [plant-c]
+  gw-c:
+    <<: *gateway
+    container_name: gw-plant-c
+    environment:
+      SITE: plant-c
+      THING_NAME: iot-platform-dev-plant-c-gw
+      OPCUA_URL: opc.tcp://sim-c:4840/plant/
+      BUFFER_DB: /app/buffer/buffer.db
+      POLL_SECONDS: ${POLL_SECONDS:-2}
+    volumes:
+      - ./certs:/app/certs:ro
+      - buffer-c:/app/buffer
+    networks: [plant-c, wan]
+    depends_on: [sim-c]
+
+networks:
+  plant-a: { internal: true }   # no internet: like a real plant floor network
+  plant-b: { internal: true }
+  plant-c: { internal: true }
+  wan: {}
+
+volumes:
+  buffer-a:
+  buffer-b:
+  buffer-c:
