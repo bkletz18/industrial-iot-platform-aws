@@ -44,12 +44,15 @@ variable "force_destroy_buckets" {
   default     = false
 }
 
+# Personal values: sensitive so plan output and the CI plan comment redact them
 variable "alert_email" {
   description = "Email address to receive alerts"
   type        = string
+  sensitive   = true
 }
 
 variable "my_ip_cidr" {
   description = "Your public IP in CIDR form, allowed to reach Grafana"
   type        = string
+  sensitive   = true
 }
