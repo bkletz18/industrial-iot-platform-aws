@@ -53,9 +53,6 @@ jobs:
     name: Plan
     needs: checks
     runs-on: ubuntu-latest
-    env:
-      TF_VAR_alert_email: ${{ vars.TF_ALERT_EMAIL }}
-      TF_VAR_my_ip_cidr: ${{ vars.TF_MY_IP_CIDR }}
     steps:
       - uses: actions/checkout@v4
 
@@ -81,6 +78,11 @@ jobs:
 
       - name: Plan
         id: plan
+        # Personal values come from secrets (masked as *** in logs) and are
+        # scoped to this step only; Terraform marks them sensitive in the plan
+        env:
+          TF_VAR_alert_email: ${{ secrets.TF_ALERT_EMAIL }}
+          TF_VAR_my_ip_cidr: ${{ secrets.TF_MY_IP_CIDR }}
         run: terraform plan -var-file=dev.tfvars -no-color -input=false -lock-timeout=60s
         continue-on-error: true
 
@@ -91,11 +93,19 @@ jobs:
           PLAN: ${{ steps.plan.outputs.stdout }}
         with:
           script: |
+            const plan = process.env.PLAN || "";
+            const max = 60000; // GitHub comments are limited to 65,536 characters
+            const summary = (plan.match(/^(Plan: .*|No changes\..*)$/m) || ["No plan summary found; see the job log"])[0];
+            const note = plan.length > max
+              ? `\n> Plan output truncated to the first ${max.toLocaleString("en-US")} characters; the full plan is in the job log.\n`
+              : "";
             const body = `#### Terraform plan: \`${{ steps.plan.outcome }}\`
+            **${summary}**
+            ${note}
             <details><summary>Show plan</summary>
 
             \`\`\`
-            ${process.env.PLAN.slice(0, 60000)}
+            ${plan.slice(0, max)}
             \`\`\`
             </details>`;
             await github.rest.issues.createComment({

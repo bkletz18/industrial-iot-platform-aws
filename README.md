@@ -157,14 +157,14 @@ Current result: **0 failed, 315 passed, 53 skipped.**
    terraform init && terraform apply -var 'github_oidc_subject=<sub_claim_prefix>'
    terraform output                    # tfstate_bucket_name, github_plan_role_arn
    ```
-2. **Set GitHub repository variables** (Settings → Secrets and variables → Actions → Variables):
+2. **Set GitHub Actions settings** (Settings → Secrets and variables → Actions). Personal values are **secrets**, so Actions masks them as `***` in job logs. Repository variables are printed in plain text.
 
-   | Variable | Value |
-   |---|---|
-   | `AWS_ROLE_ARN` | `github_plan_role_arn` from step 1 |
-   | `TF_STATE_BUCKET` | `tfstate_bucket_name` from step 1 |
-   | `TF_ALERT_EMAIL` | Email address for alerts |
-   | `TF_MY_IP_CIDR` | IP allowed to reach Grafana, e.g. `203.0.113.10/32` |
+   | Name | Type | Value |
+   |---|---|---|
+   | `AWS_ROLE_ARN` | Variable | `github_plan_role_arn` from step 1 |
+   | `TF_STATE_BUCKET` | Variable | `tfstate_bucket_name` from step 1 |
+   | `TF_ALERT_EMAIL` | Secret | Email address for alerts |
+   | `TF_MY_IP_CIDR` | Secret | IP allowed to reach Grafana, e.g. `203.0.113.10/32` |
 
 3. **Add your personal values.** These files are gitignored.
    ```bash
