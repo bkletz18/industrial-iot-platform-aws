@@ -4,10 +4,6 @@ Real-time monitoring, alerting and long-term storage for factory sensor data, bu
 
 **Background:** I spent two years supporting industrial historian systems at Canary Labs for customers in regulated industries. This project is the cloud-native version of that problem.
 
-![Grafana plant overview dashboard](docs/grafana-dashboard.png)
-
-**Demo video:** coming soon
-
 ## The problem
 
 A manufacturer runs three plants. Each one has an on-site historian, and none of them can see the others. The business wants:
